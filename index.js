@@ -148,7 +148,7 @@ async function countTrainings() {
             const mm = String(curr.getMonth() + 1).padStart(2, '0');
             const dd = String(curr.getDate()).padStart(2, '0');
             const formattedDate = `${yyyy}-${mm}-${dd}`;
-            
+
             if (!offDaysSet.has(formattedDate)) {
                 trainingCount++;
             }
@@ -206,7 +206,7 @@ async function generateTrainingMessage(date) {
 
     var allMembers = await getAllMemberNames();
     var nameOnlyList = allMembers.map((member) => member.name);
-    var presentMembers = nameOnlyList.filter((name) => !approvedLeavesArray.includes(name) || !inactives.includes(name));
+    var presentMembers = nameOnlyList.filter((name) => !approvedLeavesArray.includes(name) && !inactives.includes(name));
     var presentMembersString = `Present (${presentMembers.length}):\n`;
     for (const [index, name] of presentMembers.entries()) {
         presentMembersString += `${index + 1}. ${name}\n`;
