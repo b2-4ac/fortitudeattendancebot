@@ -201,7 +201,7 @@ async function generateTrainingMessage(date) {
     const inactives = await getAllCurrentInactivity();
     let inactiveString = `Inactive Members (${inactives.length}):\n`
     for (const [ index, name ] of inactives.entries()) {
-        inactiveString += `${index + 1}. ${name}\n`;
+        inactiveString += `${index + 1}. ${name.name}\n`;
     }
 
     var allMembers = await getAllMemberNames();
