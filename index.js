@@ -26,6 +26,9 @@ import {
     getAbsencesByName,
     getAbsencesByDate 
 } from "./database/leaves.js"
+import {
+    getAllCurrentInactivity
+} from "./database/inactivity.js"
 import { getOffDays } from "./database/offDays.js"
 import { MemberNotFoundError } from './errortypes.js'
 
@@ -191,9 +194,15 @@ async function generateTrainingMessage(date) {
         cancelledLeavesString += `${index + 1}. ${name}\n`;
     }
 
+    const inactives = await getAllCurrentInactivity();
+    let inactiveString = `Inactive Members (${inactives.length}):\n`
+    for (const [ index, name ] of inactives.entries()) {
+        inactiveString += `${index + 1}. ${name}\n`;
+    }
+
     var allMembers = await getAllMemberNames();
     var nameOnlyList = allMembers.map((member) => member.name);
-    var presentMembers = nameOnlyList.filter((name) => !approvedLeavesArray.includes(name));
+    var presentMembers = nameOnlyList.filter((name) => !approvedLeavesArray.includes(name) || !inactives.includes(name));
     var presentMembersString = `Present (${presentMembers.length}):\n`;
     for (const [index, name] of presentMembers.entries()) {
         presentMembersString += `${index + 1}. ${name}\n`;
@@ -204,7 +213,8 @@ async function generateTrainingMessage(date) {
             + approvedLeavesString + "\n"
             + pendingLeavesString + "\n"
             + rejectedLeavesString + "\n"
-            + cancelledLeavesString + "\n";
+            + cancelledLeavesString + "\n"
+            + inactiveString + "\n";
 
     return reportString;
 }
