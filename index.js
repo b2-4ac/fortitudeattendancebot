@@ -144,7 +144,11 @@ async function countTrainings() {
 
     while (curr < today) {
         if (curr.getDay() == 6) {
-            const formattedDate = curr.toISOString().split("T")[0];
+            const yyyy = curr.getFullYear();
+            const mm = String(curr.getMonth() + 1).padStart(2, '0');
+            const dd = String(curr.getDate()).padStart(2, '0');
+            const formattedDate = `${yyyy}-${mm}-${dd}`;
+            
             if (!offDaysSet.has(formattedDate)) {
                 trainingCount++;
             }
