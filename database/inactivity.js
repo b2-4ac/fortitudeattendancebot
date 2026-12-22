@@ -1,15 +1,7 @@
 import 'dotenv/config';
 import supabase from '../config/supabase.js';
 
-export async function getAllCurrentInactivity() {
-
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-
-    const currentDate = `${yyyy}-${mm}-${dd}`;
-
+export async function getAllCurrentInactivity(currentDate) {
     const { data, error } = await supabase
         .from('inactivity')
         .select('name')

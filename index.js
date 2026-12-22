@@ -27,7 +27,8 @@ import {
     getAbsencesByDate 
 } from "./database/leaves.js"
 import {
-    getAllCurrentInactivity
+    getAllCurrentInactivity,
+    getInactivityByName
 } from "./database/inactivity.js"
 import { getOffDays } from "./database/offDays.js"
 import { MemberNotFoundError } from './errortypes.js'
@@ -85,12 +86,21 @@ async function sendToComm(message) {
                     parse_mode: 'HTML'});
 }
 
+// dd-mm-yyyy to yyyy-mm-dd
 function convertToEnCa(ddmmyyyyString) {
     const [day, month, year] = ddmmyyyyString.split("-");
     const enCaString = year + "-" + month + "-" + day;
     return enCaString;
 }
 
+// yyyy-mm-dd to dd-mm-yyyy
+function convertToDMY(enCaDateString) {
+    const [year, month, day] = enCaDateString.split("-");
+    const ddmmyyyyString = day + "-" + month + "-" + year;
+    return ddmmyyyyString;
+}
+
+// dd-mm-yyyy to JS Date Object
 function parseDate(dateString) {
     const [day, month, year] = dateString.split("-").map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
@@ -103,6 +113,7 @@ function parseDate(dateString) {
     return date;
 }
 
+// JS Date Object to dd-mm-yyyy
 function formatDate(date) {
     return String(date.getUTCDate()).padStart(2, "0") + "-"
             + String(date.getUTCMonth() + 1).padStart(2, "0") + "-"
@@ -132,7 +143,7 @@ function isSaturday(dateString) {
     return leaveDate != null && leaveDate.getUTCDay() == 6;
 }
 
-async function countTrainings() {
+async function getTrainings() {
     const today = new Date();
     const currentYear = today.getFullYear();
 
@@ -140,7 +151,7 @@ async function countTrainings() {
     const offDaysSet = new Set(offDays.map((d) => d.date));
 
     let curr = new Date(currentYear, 0, 1);
-    let trainingCount = 0;
+    let trainingDates = []
 
     while (curr < today) {
         if (curr.getDay() == 6) {
@@ -150,12 +161,12 @@ async function countTrainings() {
             const formattedDate = `${yyyy}-${mm}-${dd}`;
 
             if (!offDaysSet.has(formattedDate)) {
-                trainingCount++;
+                trainingDates.push(formattedDate);
             }
         }
         curr.setDate(curr.getDate() + 1);
     }
-    return trainingCount;
+    return trainingDates;
 }
 
 async function generateTrainingMessage(date) {
@@ -198,10 +209,10 @@ async function generateTrainingMessage(date) {
         cancelledLeavesString += `${index + 1}. ${name}\n`;
     }
 
-    const inactives = await getAllCurrentInactivity();
+    const inactives = (await getAllCurrentInactivity(date)).map((entry) => entry.name);
     let inactiveString = `Inactive Members (${inactives.length}):\n`
     for (const [ index, name ] of inactives.entries()) {
-        inactiveString += `${index + 1}. ${name.name}\n`;
+        inactiveString += `${index + 1}. ${name}\n`;
     }
 
     var allMembers = await getAllMemberNames();
@@ -727,12 +738,29 @@ bot.command("viewreport", async (ctx) => {
     const startDate = new Date(today.getFullYear(), 0, 1).toLocaleDateString("en-CA", {timeZone: "Asia/Singapore"});
     const endDate = today.toLocaleDateString("en-CA", {timeZone: "Asia/Singapore"});
 
-    const trainingDays = await countTrainings();
+    const trainingDays = await getTrainings();
     let memberList = await getAllMemberNames();
+
     var attendanceList = await Promise.all(memberList.map( async (m) => {
-        const allAbsences = await getAbsencesByName(m.name, startDate, endDate);
-        const numAbsences = allAbsences.length;
-        const daysPresent = trainingDays - numAbsences;
+        const allAbsences = new Set((await getAbsencesByName(m.name, startDate, endDate)).map((entry) => entry.date));
+        const allInactivity = await getInactivityByName(m.name);
+
+        let daysAbsent = 0;
+        for (const date of trainingDays) {
+            if (allAbsences.has(date)) {
+                daysAbsent++;
+                continue;
+            }
+
+            for (const period of allInactivity) {
+                if (date >= period.start && (date <= period.end || period.end === "ongoing")) {
+                    daysAbsent++;
+                    break;
+                }
+            }
+        }
+
+        const daysPresent = trainingDays.length - daysAbsent;
         return { name: m.name, present: daysPresent };
     }));
 
@@ -741,7 +769,7 @@ bot.command("viewreport", async (ctx) => {
     var report = `<b>${today.getFullYear()} ATTENDANCE REPORT</b>\n\n`;
 
     for (const [index, member] of attendanceList.entries()) {
-        report += `${index + 1}. ${member.name}: ${member.present}/${trainingDays} (${((member.present / trainingDays) * 100).toFixed(1)}%)\n`
+        report += `${index + 1}. ${member.name}: ${member.present}/${trainingDays.length} (${((member.present / trainingDays.length) * 100).toFixed(1)}%)\n`
     }
 
     ctx.reply(report, {parse_mode: 'HTML'});
